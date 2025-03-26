@@ -39,7 +39,6 @@ body {
     background-color: #ddd; /* Placeholder background */
 }
 
-
 #start-button {
     padding: 15px 30px;
     font-size: 1.5em;
@@ -61,19 +60,18 @@ body {
 }
 
 #game-container {
-    position: relative;
+    position: fixed; /* Change to fixed to overlay properly */
+    top: 0;
+    left: 0;
     width: 100vw;
     height: 100vh;
-    overflow: hidden; /* Hide parts of the canvas outside the viewport */
-}
-
-#game-canvas {
-    display: block;
-    background-color: #eee;
+    overflow: hidden; /* Hide parts of the game area outside the viewport */
+    background-color: #eee; /* Background for the game world */
+    cursor: none; /* Hide cursor during game */
 }
 
 #score {
-    position: absolute;
+    position: fixed; /* Use fixed to keep score on screen */
     top: 10px;
     left: 10px;
     font-size: 1.2em;
@@ -81,24 +79,34 @@ body {
     color: white;
     padding: 5px 10px;
     border-radius: 5px;
+    z-index: 10; /* Ensure score is above game elements */
 }
 
 .player-dot {
     position: absolute;
     border-radius: 50%;
     background-color: red; /* Default, will be set by JS */
+    will-change: transform, top, left, width, height; /* Optimize rendering */
+    box-sizing: border-box;
+    border: 1px solid rgba(0,0,0,0.1); /* Slight border */
 }
 
 .food-dot {
     position: absolute;
     border-radius: 50%;
     background-color: green; /* Default food color */
+    will-change: transform, top, left; /* Optimize rendering */
+    box-sizing: border-box;
+    border: 1px solid rgba(0,0,0,0.1);
 }
 
 .snake-segment {
     position: absolute;
     border-radius: 50%;
     /* background-color: inherited from player dot */
+    will-change: transform, top, left, width, height; /* Optimize rendering */
+    box-sizing: border-box;
+    border: 1px solid rgba(0,0,0,0.1); /* Slight border */
 }
 
 .player-name {
@@ -108,5 +116,40 @@ body {
     font-size: 10px;
     white-space: nowrap;
     text-shadow: 1px 1px 1px rgba(255, 255, 255, 0.7);
+    will-change: transform, top, left; /* Optimize rendering */
+    z-index: 6; /* Ensure name is above segments */
 }
 
+#death-message {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(0, 0, 0, 0.8);
+    color: white;
+    padding: 30px;
+    border-radius: 10px;
+    text-align: center;
+    z-index: 100;
+    box-shadow: 0 0 15px rgba(0, 0, 0, 0.5);
+}
+
+#death-message h2 {
+    margin-top: 0;
+    color: #ffdddd;
+}
+
+#respawn-button {
+    padding: 10px 20px;
+    font-size: 1em;
+    cursor: pointer;
+    margin-top: 15px;
+    background-color: #4CAF50;
+    color: white;
+    border: none;
+    border-radius: 5px;
+}
+
+#respawn-button:hover {
+    background-color: #45a049;
+}

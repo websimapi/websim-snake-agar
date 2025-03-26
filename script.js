@@ -13,7 +13,7 @@ const gameArea = gameContainer; // Use game container directly
 const previewArea = gameContainerPreview;
 
 const room = new WebsimSocket();
-let playerElements = {}; // Store DOM elements for players { clientId: { head: element, segments: [element], name: element } }
+let playerElements = {}; // Store DOM elements for players { clientId: { head: element, segments: {}, name: element } }
 let foodElements = {}; // Store DOM elements for food { foodId: element }
 let previewPlayerElements = {}; // Store DOM elements for players in the preview
 let previewFoodElements = {}; // Store DOM elements for food in the preview
@@ -75,7 +75,6 @@ function updateViewport(isLobbyPreview = false) {
     area.style.transformOrigin = `top left`; // Important for correct scaling and translation
 }
 
-
 function updateElementPosition(element, x, y, radius = 0) {
     if (!element) return;
     element.style.left = `${x}px`;
@@ -104,8 +103,7 @@ function createOrUpdatePlayerElement(clientId, data, elements, area, isPreview =
         name.style.zIndex = '6';
         area.appendChild(name);
 
-
-        elements[clientId] = { head, segments: [], name };
+        elements[clientId] = { head, segments: {}, name }; // Use object for segments elements
     }
 
     const playerElement = elements[clientId];
@@ -114,18 +112,25 @@ function createOrUpdatePlayerElement(clientId, data, elements, area, isPreview =
 
     // Update name tag position less frequently if needed, or just update it here
     updateElementPosition(playerElement.name, data.x, data.y);
-     if (playerElement.name.textContent !== username) {
-         playerElement.name.textContent = username; // Update if username changes
-     }
+    if (playerElement.name.textContent !== username) {
+        playerElement.name.textContent = username; // Update if username changes
+    }
 
-
-    // Update segments
+    // Update segments (using object)
     const segmentDistance = data.radius * config.SEGMENT_DISTANCE_FACTOR * 2; // Adjust distance based on radius
     let lastPos = { x: data.x, y: data.y };
+    const segmentData = data.segments || {}; // Ensure segments is an object
+    const segmentIndices = Object.keys(segmentData).sort((a, b) => parseInt(a) - parseInt(b)); // Get sorted indices
 
-    for (let i = 0; i < data.segments.length; i++) {
-        const segmentData = data.segments[i];
-        let segmentElement = playerElement.segments[i];
+    const visibleSegmentIndices = new Set();
+
+    for (let i = 0; i < segmentIndices.length; i++) {
+        const index = segmentIndices[i];
+        const segmentPosData = segmentData[index];
+        if (!segmentPosData) continue; // Skip if data is missing (might happen during sync)
+
+        let segmentElement = playerElement.segments[index];
+        visibleSegmentIndices.add(index);
 
         if (!segmentElement) {
             segmentElement = document.createElement('div');
@@ -133,11 +138,11 @@ function createOrUpdatePlayerElement(clientId, data, elements, area, isPreview =
             segmentElement.style.backgroundColor = data.color;
             segmentElement.style.zIndex = '4';
             area.appendChild(segmentElement);
-            playerElement.segments[i] = segmentElement;
+            playerElement.segments[index] = segmentElement;
         }
 
         // Position segments behind the head/previous segment
-        const angle = Math.atan2(segmentData.y - lastPos.y, segmentData.x - lastPos.x);
+        const angle = Math.atan2(segmentPosData.y - lastPos.y, segmentPosData.x - lastPos.x);
         const segmentX = lastPos.x - Math.cos(angle) * segmentDistance;
         const segmentY = lastPos.y - Math.sin(angle) * segmentDistance;
 
@@ -148,10 +153,13 @@ function createOrUpdatePlayerElement(clientId, data, elements, area, isPreview =
     }
 
     // Remove extra segment elements if snake shrank
-    while (playerElement.segments.length > data.segments.length) {
-        const removedSegment = playerElement.segments.pop();
-        if (removedSegment && removedSegment.parentNode === area) {
-            area.removeChild(removedSegment);
+    for (const index in playerElement.segments) {
+        if (!visibleSegmentIndices.has(index)) {
+            const removedSegment = playerElement.segments[index];
+            if (removedSegment && removedSegment.parentNode === area) {
+                area.removeChild(removedSegment);
+            }
+            delete playerElement.segments[index];
         }
     }
 }
@@ -174,7 +182,8 @@ function removeElement(clientId, elements, area) {
         const { head, segments, name } = elements[clientId];
         if (head && head.parentNode === area) area.removeChild(head);
         if (name && name.parentNode === area) area.removeChild(name);
-        segments.forEach(segment => {
+        // Iterate over object keys for segments
+        Object.values(segments).forEach(segment => {
             if (segment && segment.parentNode === area) area.removeChild(segment);
         });
         delete elements[clientId];
@@ -184,7 +193,7 @@ function removeElement(clientId, elements, area) {
 function removeFoodElement(foodId, elements, area) {
     if (elements[foodId]) {
         const element = elements[foodId];
-         if (element && element.parentNode === area) area.removeChild(element);
+        if (element && element.parentNode === area) area.removeChild(element);
         delete elements[foodId];
     }
 }
@@ -223,17 +232,16 @@ function updateGameArea(targetClientId = null, isPreview = false) {
             }
         } else {
             // Remove element if player is dead or data is missing
-             removeElement(clientId, currentElements, area);
+            removeElement(clientId, currentElements, area);
         }
     }
 
-     // Remove elements for disconnected/dead players
+    // Remove elements for disconnected/dead players
     for (const clientId in currentElements) {
         if (!visibleClients[clientId]) {
             removeElement(clientId, currentElements, area);
         }
     }
-
 
     // Update food
     if (currentRoomState.food) {
@@ -243,7 +251,7 @@ function updateGameArea(targetClientId = null, isPreview = false) {
                 createOrUpdateFoodElement(foodId, foodData, currentFoodElements, area);
                 visibleFood[foodId] = true;
             } else {
-                 removeFoodElement(foodId, currentFoodElements, area); // Food was eaten
+                removeFoodElement(foodId, currentFoodElements, area); // Food was eaten
             }
         }
     }
@@ -265,16 +273,16 @@ function updateGameArea(targetClientId = null, isPreview = false) {
 
 function gameLoop() {
     if (!gameStarted) {
-         // Lobby preview loop
+        // Lobby preview loop
         if (!previewFocusClientId || !room.presence[previewFocusClientId] || room.presence[previewFocusClientId].dead) {
             const alivePlayers = Object.keys(room.presence).filter(id => room.presence[id] && !room.presence[id].dead && id !== room.clientId);
             if (alivePlayers.length > 0) {
                 previewFocusClientId = alivePlayers[Math.floor(Math.random() * alivePlayers.length)];
             } else {
-                 // Center preview if no players or only self
-                 previewViewportCenter.x = config.GAME_WIDTH / 2;
-                 previewViewportCenter.y = config.GAME_HEIGHT / 2;
-                 previewFocusClientId = null;
+                // Center preview if no players or only self
+                previewViewportCenter.x = config.GAME_WIDTH / 2;
+                previewViewportCenter.y = config.GAME_HEIGHT / 2;
+                previewFocusClientId = null;
             }
         }
         updateGameArea(previewFocusClientId, true);
@@ -283,10 +291,18 @@ function gameLoop() {
         // Actual game loop
         const playerPresence = room.presence[room.clientId];
         if (!playerPresence || playerPresence.dead) {
-            // Player is dead or hasn't joined fully yet, do nothing or show respawn message
-             requestAnimationFrame(gameLoop);
-             return;
+            // Player is dead or hasn't joined fully yet, show message and option to return
+            if (playerPresence && playerPresence.dead && !document.querySelector('#death-message')) {
+                showDeathMessage(playerPresence.deathReason || "You died!");
+            }
+            // Keep rendering the game view even when dead, just don't move
+            updateGameArea(null, false);
+            requestAnimationFrame(gameLoop);
+            return;
         }
+        // Remove death message if player is somehow alive again (e.g. manual reset)
+        const deathMsg = document.querySelector('#death-message');
+        if (deathMsg) deathMsg.remove();
 
         // Calculate direction vector towards mouse
         const screenPlayerX = window.innerWidth / 2; // Player is always at the center of the screen
@@ -296,7 +312,7 @@ function gameLoop() {
         // Calculate new position based on angle and speed
         const currentX = playerPresence.x;
         const currentY = playerPresence.y;
-        const speed = config.PLAYER_SPEED * (config.PLAYER_INITIAL_RADIUS / playerPresence.radius); // Slow down as player gets bigger
+        const speed = config.PLAYER_SPEED * (config.PLAYER_INITIAL_RADIUS / Math.max(playerPresence.radius, config.PLAYER_INITIAL_RADIUS / 2)); // Slow down as player gets bigger, clamp minimum radius for speed calc
         let nextX = currentX + Math.cos(angle) * speed;
         let nextY = currentY + Math.sin(angle) * speed;
 
@@ -304,25 +320,36 @@ function gameLoop() {
         nextX = Math.max(playerPresence.radius, Math.min(config.GAME_WIDTH - playerPresence.radius, nextX));
         nextY = Math.max(playerPresence.radius, Math.min(config.GAME_HEIGHT - playerPresence.radius, nextY));
 
-        // Update player segments smoothly
-        const newSegments = [{ x: currentX, y: currentY }, ...playerPresence.segments];
-         // Keep segment count proportional to score/radius, e.g., 1 segment per 5 score points
+        // Update player segments smoothly (using objects)
+        const currentSegments = playerPresence.segments || {};
+        const newSegments = {};
         const targetSegmentCount = Math.floor(playerPresence.score / 5);
-        while (newSegments.length > targetSegmentCount) {
-            newSegments.pop();
+
+        // Add the head's previous position as the first segment's target
+        if (targetSegmentCount > 0) {
+            newSegments[0] = { x: currentX, y: currentY };
         }
 
+        // Shift existing segments
+        const currentIndices = Object.keys(currentSegments).map(Number).sort((a, b) => a - b);
+        for (let i = 0; i < Math.min(currentIndices.length, targetSegmentCount - 1); i++) {
+            const currentIndex = currentIndices[i];
+            if (currentSegments[currentIndex]) { // Check if segment data exists
+                newSegments[i + 1] = currentSegments[currentIndex];
+            }
+        }
 
         // Send presence update
         room.updatePresence({
             x: nextX,
             y: nextY,
-            segments: newSegments, // Send updated segments
+            segments: newSegments, // Send updated segments object
             // Keep other presence data like score, radius, color etc.
-             score: playerPresence.score,
-             radius: playerPresence.radius,
-             color: playerPresence.color,
-             dead: playerPresence.dead,
+            score: playerPresence.score,
+            radius: playerPresence.radius,
+            color: playerPresence.color,
+            dead: playerPresence.dead,
+            deathReason: playerPresence.deathReason,
         });
 
         // --- Collision Detection (Simplified - Server should ideally handle this) ---
@@ -336,87 +363,96 @@ function gameLoop() {
                     const distance = Math.sqrt(dx * dx + dy * dy);
                     if (distance < playerPresence.radius + config.FOOD_RADIUS) {
                         // Eat food: Increase score, radius, and remove food
-                        const newScore = playerPresence.score + 1;
-                        const newRadius = config.PLAYER_INITIAL_RADIUS * Math.sqrt(1 + newScore / 5); // Radius grows with score
+                        const newScore = playerPresence.score + config.FOOD_SCORE_VALUE;
+                        const newRadius = config.PLAYER_INITIAL_RADIUS * Math.sqrt(1 + newScore / config.SCORE_TO_RADIUS_RATIO); // Radius grows with score
 
                         room.updatePresence({
                             score: newScore,
                             radius: newRadius,
                         });
+                        // Optimistically remove food locally & request server to remove
+                        if (foodElements[foodId]) removeFoodElement(foodId, foodElements, gameArea);
+                        if (previewFoodElements[foodId]) removeFoodElement(foodId, previewFoodElements, previewArea);
                         room.updateRoomState({
                             food: {
                                 [foodId]: null // Request server to remove food
                             }
                         });
-                         // Immediately remove locally to avoid visual lag, server state will confirm
-                        removeFoodElement(foodId, foodElements, gameArea);
-                        if(previewFoodElements[foodId]) removeFoodElement(foodId, previewFoodElements, previewArea);
-
-                        // Request server to spawn new food (optional, server could handle this automatically)
-                        // room.updateRoomState({ addFoodRequest: true });
                     }
                 }
             }
         }
 
-         // Player collision (Simplified head-to-segment check) - Complex logic, needs careful implementation
-         for (const otherId in room.presence) {
+        // Player collision (Simplified head-to-segment check) - Complex logic, needs careful implementation
+        for (const otherId in room.presence) {
             if (otherId === room.clientId || !room.presence[otherId] || room.presence[otherId].dead) continue;
 
             const otherPlayer = room.presence[otherId];
+            const otherSegments = otherPlayer.segments || {}; // Ensure segments is an object
+
             // Check collision with other player's segments
-            for (const segment of otherPlayer.segments) {
+            // Iterate over the *values* of the segments object
+            for (const segment of Object.values(otherSegments)) {
+                if (!segment) continue; // Skip if segment data is missing
                 const dx = nextX - segment.x;
                 const dy = nextY - segment.y;
                 const distance = Math.sqrt(dx * dx + dy * dy);
-                if (distance < playerPresence.radius) { // Simplified collision check
-                     // Player died - request server to confirm death
-                     // room.requestPresenceUpdate(room.clientId, { type: 'collision_death' });
-                     // For now, just mark as dead locally and stop updates
-                      console.log("Collision detected with player segment!");
-                     room.updatePresence({ dead: true });
-                     // Optionally show a "You died" message and return to lobby
-                     // showDeathMessage();
-                     // returnToLobby();
-                     break; // Stop checking after collision
+                // Use otherPlayer's radius for segment collision check, maybe slightly smaller
+                if (distance < otherPlayer.radius * 0.9) {
+                    console.log(`Collision detected with segment of player ${otherId}!`);
+                    room.updatePresence({ dead: true, deathReason: `Ran into ${room.peers[otherId]?.username || 'Player'}` });
+                    break; // Stop checking segments for this player
                 }
             }
-             if (playerPresence.dead) break; // Stop checking other players if already dead
+            if (room.presence[room.clientId]?.dead) break; // Stop checking other players if collision caused death
 
-             // Optional: Check collision with other player's head (larger eats smaller)
-             const dxHead = nextX - otherPlayer.x;
-             const dyHead = nextY - otherPlayer.y;
-             const distHead = Math.sqrt(dxHead * dxHead + dyHead * dyHead);
-             if (distHead < otherPlayer.radius && playerPresence.radius > otherPlayer.radius * 1.1) { // Eat smaller player (with a buffer)
-                 console.log(`Eating player ${otherId}`);
-                 const scoreGain = otherPlayer.score; // Gain their score
-                 const newScore = playerPresence.score + scoreGain;
-                 const newRadius = config.PLAYER_INITIAL_RADIUS * Math.sqrt(1 + newScore / 5);
+            // Optional: Check collision with other player's head (larger eats smaller)
+            const dxHead = nextX - otherPlayer.x;
+            const dyHead = nextY - otherPlayer.y;
+            const distHead = Math.sqrt(dxHead * dxHead + dyHead * dyHead);
+            // Ensure both radii are valid numbers before comparing
+            const myRadius = playerPresence.radius || config.PLAYER_INITIAL_RADIUS;
+            const otherRadius = otherPlayer.radius || config.PLAYER_INITIAL_RADIUS;
 
-                 room.updatePresence({
-                     score: newScore,
-                     radius: newRadius,
-                 });
-                 // Request the other player be marked as dead
-                 room.requestPresenceUpdate(otherId, { type: 'eaten' });
-             }
+            if (distHead < otherRadius && myRadius > otherRadius * config.EAT_RADIUS_MULTIPLIER) { // Eat smaller player (with a buffer)
+                console.log(`Eating player ${otherId}`);
+                const scoreGain = Math.floor(otherPlayer.score * config.EAT_SCORE_TRANSFER_RATIO); // Gain portion of their score
+                const newScore = playerPresence.score + scoreGain;
+                const newRadius = config.PLAYER_INITIAL_RADIUS * Math.sqrt(1 + newScore / config.SCORE_TO_RADIUS_RATIO);
+
+                room.updatePresence({
+                    score: newScore,
+                    radius: newRadius,
+                });
+                // Request the other player be marked as dead
+                room.requestPresenceUpdate(otherId, { type: 'eaten', by: room.peers[room.clientId]?.username || 'Player' });
+            } else if (distHead < myRadius && otherRadius > myRadius * config.EAT_RADIUS_MULTIPLIER) { // Check if other player eats this player
+                console.log(`Being eaten by player ${otherId}`);
+                room.updatePresence({ dead: true, deathReason: `Eaten by ${room.peers[otherId]?.username || 'Player'}` });
+                break; // Stop checking other players
+            } else if (distHead < Math.max(myRadius, otherRadius) && Math.abs(myRadius - otherRadius) < myRadius * (config.EAT_RADIUS_MULTIPLIER - 1)) {
+                // Head-on collision between similar sized players - both die? Or bounce? Simpler: both die.
+                console.log(`Head-on collision with ${otherId}`);
+                room.updatePresence({ dead: true, deathReason: `Head-on collision with ${room.peers[otherId]?.username || 'Player'}` });
+                // Request the other player also dies
+                room.requestPresenceUpdate(otherId, { type: 'head_collision', with: room.peers[room.clientId]?.username || 'Player' });
+                break;
+            }
         }
 
         // Render own game view
-         updateGameArea(null, false);
+        updateGameArea(null, false);
     }
-
 
     requestAnimationFrame(gameLoop);
 }
 
-
 async function initializeGame() {
     await room.initialize();
 
-     // Initialize food if it doesn't exist (only one client should do this ideally)
+    // Initialize food if it doesn't exist (only one client should do this ideally)
     if (!room.roomState.food && Object.keys(room.peers).length <= 1) { // Rough check if first player
-         const initialFood = {};
+        const initialFood = {};
         for (let i = 0; i < config.FOOD_COUNT; i++) {
             initialFood[`food-${i}`] = {
                 x: Math.random() * config.GAME_WIDTH,
@@ -425,7 +461,6 @@ async function initializeGame() {
         }
         room.updateRoomState({ food: initialFood });
     }
-
 
     room.subscribePresence((currentPresence) => {
         // Update happens in the game loop via updateGameArea
@@ -437,19 +472,21 @@ async function initializeGame() {
         // Update happens in the game loop via updateGameArea
     });
 
-     room.subscribePresenceUpdateRequests((updateRequest, fromClientId) => {
+    room.subscribePresenceUpdateRequests((updateRequest, fromClientId) => {
         const clientPresence = room.presence[room.clientId];
         if (!clientPresence || clientPresence.dead) return; // Ignore if dead
 
         if (updateRequest.type === 'eaten') {
-             console.log(`Received eaten request from ${fromClientId}`);
+            console.log(`Received eaten request from ${fromClientId}`);
+            const eaterName = updateRequest.by || 'Player';
             // Mark self as dead
-            room.updatePresence({ dead: true });
-            // Optionally show a "You were eaten" message and return to lobby
-             // showEatenMessage();
-             // returnToLobby();
+            room.updatePresence({ dead: true, deathReason: `Eaten by ${eaterName}` });
+        } else if (updateRequest.type === 'head_collision') {
+            console.log(`Received head collision request from ${fromClientId}`);
+            const otherPlayerName = updateRequest.with || 'Player';
+            room.updatePresence({ dead: true, deathReason: `Head-on collision with ${otherPlayerName}` });
         }
-         // Handle other requests like 'damage' if implemented
+        // Handle other requests like 'damage' if implemented
     });
 
     // Initial setup before starting game loop
@@ -462,8 +499,12 @@ async function initializeGame() {
         mousePos.y = event.clientY;
     });
 
-     // Start Button Listener
+    // Start Button Listener
     startButton.addEventListener('click', () => {
+        // Remove death message if it exists
+        const deathMsg = document.querySelector('#death-message');
+        if (deathMsg) deathMsg.remove();
+
         lobby.style.display = 'none';
         gameContainer.style.display = 'block';
         gameStarted = true;
@@ -477,8 +518,9 @@ async function initializeGame() {
             radius: config.PLAYER_INITIAL_RADIUS,
             score: 0,
             color: getRandomColor(),
-            segments: [], // Start with no segments
+            segments: {}, // Start with empty object for segments
             dead: false,
+            deathReason: null,
         });
 
         // Set initial viewport focus on the player
@@ -498,22 +540,56 @@ function returnToLobby() {
     gameStarted = false;
     lobby.style.display = 'block';
     gameContainer.style.display = 'none';
-    // Reset local game state if needed
+
+    // Reset local game state
     previewFocusClientId = null; // Reset preview focus
-     // Clear game area elements
-     Object.keys(playerElements).forEach(id => removeElement(id, playerElements, gameArea));
-     Object.keys(foodElements).forEach(id => removeFoodElement(id, foodElements, gameArea));
-     playerElements = {};
-     foodElements = {};
+
+    // Clear game area elements (players and food)
+    for (const id in playerElements) {
+        removeElement(id, playerElements, gameArea);
+    }
+    for (const id in foodElements) {
+        removeFoodElement(id, foodElements, gameArea);
+    }
+    playerElements = {};
+    foodElements = {};
+
+    // Reset score display
+    scoreValue.textContent = '0';
+
+    // Ensure death message is removed
+    const deathMsg = document.querySelector('#death-message');
+    if (deathMsg) deathMsg.remove();
+
+    // Optional: Reset viewport immediately? Or let preview handle it?
+    currentViewportCenter.x = config.GAME_WIDTH / 2;
+    currentViewportCenter.y = config.GAME_HEIGHT / 2;
+    viewportScale = config.VIEWPORT_SCALE_FACTOR;
+
+    // Update lobby leaderboard
+    updateLeaderboard();
 }
 
 // Example usage of returnToLobby after a delay (replace console logs in collision)
 function showDeathMessage(message = "You died!") {
-    // Basic alert, could be replaced with a nicer UI element
-    alert(message + " Returning to lobby.");
-    setTimeout(returnToLobby, 1000); // Return after 1 second
+    // Avoid showing multiple messages
+    if (document.querySelector('#death-message')) return;
+
+    const deathDiv = document.createElement('div');
+    deathDiv.id = 'death-message';
+    deathDiv.innerHTML = `
+        <h2>${message}</h2>
+        <button id="respawn-button">Back to Lobby</button>
+    `;
+    document.body.appendChild(deathDiv);
+
+    const respawnButton = document.getElementById('respawn-button');
+    respawnButton.onclick = () => {
+        // Send presence update to ensure others see us as 'not dead' before returning to lobby
+        // Although clicking start will reset anyway
+        room.updatePresence({ dead: false, x: -1000, y: -1000, segments: {} }); // Move offscreen, reset state
+        returnToLobby();
+    };
 }
 
-
 initializeGame();
-
