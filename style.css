@@ -1,21 +1,23 @@
 body {
     margin: 0;
     font-family: Arial, sans-serif;
-    display: flex;
+    display: flex; 
     justify-content: center;
     align-items: center;
     min-height: 100vh;
     background-color: #f0f0f0;
+    overflow: hidden; 
 }
 
 #lobby {
     text-align: center;
-    position: relative;
+    position: relative; 
     padding: 20px;
     background: rgba(255, 255, 255, 0.8);
     border-radius: 10px;
     box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
     z-index: 10;
+    display: block; 
 }
 
 #lobby-background {
@@ -25,18 +27,14 @@ body {
     width: 100%;
     height: 100%;
     overflow: hidden;
-    z-index: 1;
+    z-index: 1; 
+    background-color: #ddd; 
 }
 
 #game-container-preview {
     position: absolute;
-    width: 200%; /* Scale up to make the preview interesting */
-    height: 200%;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%) scale(0.5); /* Center and scale down initially */
-    border: 1px solid #ccc; /* Optional: for debugging */
-    background-color: #ddd; /* Placeholder background */
+    border: none; 
+    background-color: #eee; 
 }
 
 #start-button {
@@ -44,80 +42,97 @@ body {
     font-size: 1.5em;
     cursor: pointer;
     margin-bottom: 20px;
-    position: relative;
-    z-index: 10;
+    position: relative; 
+    z-index: 11; 
 }
 
 #leaderboard {
     margin-top: 20px;
-    position: relative;
-    z-index: 10;
+    position: relative; 
+    z-index: 11; 
+    max-height: 200px; 
+    overflow-y: auto;
+    padding: 5px;
+    background: rgba(255, 255, 255, 0.6);
+    border-radius: 5px;
+}
+
+#leaderboard h2 {
+    margin-top: 0;
+    margin-bottom: 5px;
+    font-size: 1.2em;
 }
 
 #leaderboard-list {
     list-style: none;
     padding: 0;
+    margin: 0;
+    text-align: left;
+}
+#leaderboard-list li {
+    padding: 2px 5px;
+    font-size: 0.9em;
 }
 
-#game-container {
-    position: fixed; /* Change to fixed to overlay properly */
+#game-ui-container {
+    position: fixed;
     top: 0;
     left: 0;
     width: 100vw;
     height: 100vh;
-    overflow: hidden; /* Hide parts of the game area outside the viewport */
-    background-color: #eee; /* Background for the game world */
-    cursor: none; /* Hide cursor during game */
+    display: none; 
+    overflow: hidden; 
+}
+
+#game-container {
+    position: absolute;
+    top: 0;
+    left: 0;
+    background-color: #eee; 
+    cursor: crosshair; 
 }
 
 #score {
-    position: fixed; /* Use fixed to keep score on screen */
-    top: 10px;
+    position: fixed; 
+    bottom: 10px; 
     left: 10px;
     font-size: 1.2em;
     background: rgba(0, 0, 0, 0.5);
     color: white;
     padding: 5px 10px;
     border-radius: 5px;
-    z-index: 10; /* Ensure score is above game elements */
+    z-index: 20; 
 }
 
-.player-dot {
+.player-dot, .snake-segment {
     position: absolute;
     border-radius: 50%;
-    background-color: red; /* Default, will be set by JS */
-    will-change: transform, top, left, width, height; /* Optimize rendering */
+    will-change: transform, top, left, width, height, background-color; 
     box-sizing: border-box;
-    border: 1px solid rgba(0,0,0,0.1); /* Slight border */
+    border: 1px solid rgba(0,0,0,0.1); 
+    transform: translate(-50%, -50%); 
 }
 
 .food-dot {
     position: absolute;
     border-radius: 50%;
-    background-color: green; /* Default food color */
-    will-change: transform, top, left; /* Optimize rendering */
+    background-color: #ff8000; 
+    will-change: transform, top, left; 
     box-sizing: border-box;
     border: 1px solid rgba(0,0,0,0.1);
-}
-
-.snake-segment {
-    position: absolute;
-    border-radius: 50%;
-    /* background-color: inherited from player dot */
-    will-change: transform, top, left, width, height; /* Optimize rendering */
-    box-sizing: border-box;
-    border: 1px solid rgba(0,0,0,0.1); /* Slight border */
+    transform: translate(-50%, -50%); 
 }
 
 .player-name {
     position: absolute;
-    transform: translate(-50%, -150%); /* Center above the dot */
     color: black;
     font-size: 10px;
     white-space: nowrap;
     text-shadow: 1px 1px 1px rgba(255, 255, 255, 0.7);
-    will-change: transform, top, left; /* Optimize rendering */
-    z-index: 6; /* Ensure name is above segments */
+    will-change: transform, top, left; 
+    z-index: 6; 
+    pointer-events: none; 
+    transform: translate(-50%, -50%); 
 }
 
 #death-message {

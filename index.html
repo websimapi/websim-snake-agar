@@ -6,27 +6,35 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
+    <!-- Lobby Elements -->
     <div id="lobby">
         <h1>Snake Agar</h1>
-        <div id="lobby-background">
-            <div id="game-container-preview"></div>
-        </div>
         <button id="start-button">Start Game</button>
         <div id="leaderboard">
             <h2>Leaderboard</h2>
             <ul id="leaderboard-list"></ul>
         </div>
     </div>
-    <div id="game-container" style="display: none;">
+    <div id="lobby-background">
+        <div id="game-container-preview"></div> <!-- Preview world container -->
     </div>
-    <div id="score" style="display: none;">Score: <span id="score-value">0</span></div>
+
+    <!-- Game Elements -->
+    <div id="game-ui-container" style="display: none;">
+        <div id="game-container"></div> <!-- Game world container -->
+        <div id="score">Score: <span id="score-value">0</span></div>
+    </div>
+
 
     <script type="importmap">
     {
         "imports": {
             "config": "./config.js",
-            "rendering": "./rendering.js",
-            "gameLogic": "./gameLogic.js"
+            "./utils.js": "./utils.js",
+            "./render.js": "./render.js",
+            "./network.js": "./network.js",
+            "./game.js": "./game.js",
+            "./lobby.js": "./lobby.js"
         }
     }
     </script>
