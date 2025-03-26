@@ -357,17 +357,30 @@ export function hideDeathMessage() {
 
 /**
  * Cleans up all player and food elements from a given area.
+ * Also clears the corresponding element tracking objects.
  * @param {HTMLElement} area The container element (gameArea or previewArea).
  */
 export function clearAreaElements(area) {
     const elementsToRemove = area.querySelectorAll('.player-dot, .snake-segment, .player-name, .food-dot');
-    elementsToRemove.forEach(el => area.removeChild(el));
+    elementsToRemove.forEach(el => {
+        if (el.parentNode === area) { // Ensure element is still a child before removing
+            area.removeChild(el);
+        }
+    });
+
+    const clearObject = (obj) => {
+        for (const key in obj) {
+            if (Object.hasOwnProperty.call(obj, key)) {
+                delete obj[key];
+            }
+        }
+    };
 
     if (area === gameArea) {
-        playerElements = {};
-        foodElements = {};
+        clearObject(playerElements);
+        clearObject(foodElements);
     } else if (area === previewArea) {
-        previewPlayerElements = {};
-        previewFoodElements = {};
+        clearObject(previewPlayerElements);
+        clearObject(previewFoodElements);
     }
 }

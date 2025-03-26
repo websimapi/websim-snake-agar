@@ -107,10 +107,8 @@ export function returnToLobby() {
     currentViewportCenter.y = config.GAME_HEIGHT / 2;
     viewportScale = config.VIEWPORT_SCALE_FACTOR;
 
-    // Clear actual game area elements
-     clearAreaElements(gameArea);
-     playerElements = {}; 
-     foodElements = {};
+    // Clear actual game area elements and their tracking objects
+    clearAreaElements(gameArea);
 }
 
 /**
