@@ -8,7 +8,8 @@ import {
     previewArea,
     targetViewportCenter,
     currentViewportCenter,
-    viewportScale,
+    viewportScale, // Keep import for reading
+    setViewportScale, // Import setter
     showDeathMessage,
     clearAreaElements,
     updateLeaderboard,
@@ -287,9 +288,12 @@ export function startGame() {
     gameStarted = true;
 
     // Reset relevant game state if needed (e.g., viewport)
-    targetViewportCenter = { x: config.GAME_WIDTH / 2, y: config.GAME_HEIGHT / 2 };
-    currentViewportCenter = { x: config.GAME_WIDTH / 2, y: config.GAME_HEIGHT / 2 };
-    viewportScale = config.VIEWPORT_SCALE_FACTOR;
+    // Cannot reassign imported bindings directly. Modify properties instead.
+    targetViewportCenter.x = config.GAME_WIDTH / 2;
+    targetViewportCenter.y = config.GAME_HEIGHT / 2;
+    currentViewportCenter.x = config.GAME_WIDTH / 2;
+    currentViewportCenter.y = config.GAME_HEIGHT / 2;
+    setViewportScale(config.VIEWPORT_SCALE_FACTOR); // Use setter function
 
     // Initial player state
     const startX = Math.random() * (config.GAME_WIDTH - 200) + 100; // Start away from edges

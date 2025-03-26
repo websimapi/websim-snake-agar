@@ -21,7 +21,13 @@ export let currentViewportCenter = { x: config.GAME_WIDTH / 2, y: config.GAME_HE
 export let viewportScale = config.VIEWPORT_SCALE_FACTOR;
 export let previewViewportCenter = { x: config.GAME_WIDTH / 2, y: config.GAME_HEIGHT / 2 };
 
-// --- Helper Functions ---
+/**
+ * Sets the global viewport scale.
+ * @param {number} newScale The new scale value.
+ */
+export function setViewportScale(newScale) {
+    viewportScale = newScale;
+}
 
 /**
  * Updates the position and optionally size/transform of a DOM element.
@@ -41,7 +47,6 @@ function updateElementPosition(element, x, y, radius = 0) {
     // Always apply translate(-50%, -50%) for center positioning
     element.style.transform = `translate(-50%, -50%)`;
 }
-
 
 // --- Element Creation/Update Functions ---
 
@@ -209,7 +214,6 @@ export function updateLeaderboard() {
     });
 }
 
-
 // --- Viewport ---
 
 /**
@@ -239,7 +243,6 @@ export function updateViewport(isLobbyPreview = false) {
     area.style.width = `${config.GAME_WIDTH}px`; // Ensure game area retains its logical size
     area.style.height = `${config.GAME_HEIGHT}px`;
 }
-
 
 /**
  * Updates the rendering of the entire game area (players, food).
@@ -314,7 +317,6 @@ export function updateRenderArea(targetClientId = null, isPreview = false) {
     // Update the viewport position and scale
     updateViewport(isPreview);
 }
-
 
 // --- Death Message ---
 let deathMessageElement = null; // Track the death message element
